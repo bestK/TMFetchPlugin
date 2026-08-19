@@ -163,10 +163,13 @@ void HttpFetchPlugin::Reload() {
     // from the config are kept alive but disabled (worker skips them, value
     // becomes the placeholder). Reordering takes effect after restart.
 
-    std::vector<bool> matched(m_items.size(), false);
+    // matched 只覆盖“旧” item；新 append 的 item 不应参与本轮匹配，
+    // 否则 m_items.size() 会随 push_back 增长，导致 matched[i] 越界。
+    const size_t old_item_count = m_items.size();
+    std::vector<bool> matched(old_item_count, false);
     for (const auto& nic : newCfg.items) {
         bool found = false;
-        for (size_t i = 0; i < m_items.size(); ++i) {
+        for (size_t i = 0; i < old_item_count; ++i) {
             if (matched[i]) continue;
             if (m_items[i]->StableId() == nic.id) {
                 m_items[i]->UpdateConfig(nic);
@@ -179,7 +182,7 @@ void HttpFetchPlugin::Reload() {
             m_items.push_back(std::make_unique<HttpFetchItem>(nic));
         }
     }
-    for (size_t i = 0; i < matched.size(); ++i) {
+    for (size_t i = 0; i < old_item_count; ++i) {
         if (!matched[i]) m_items[i]->Disable();
     }
 
